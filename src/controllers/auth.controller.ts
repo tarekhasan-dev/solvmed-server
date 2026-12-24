@@ -13,6 +13,22 @@ const generateToken = (userId: string, role: string): string => {
   };
   return jwt.sign({ sub: userId, role }, secret, options);
 };
+const getPublicUser = (user: InstanceType<typeof User>) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  profileImage: user.profileImage || "",
+  phone: user.phone || "",
+  dob: user.dob || "",
+  gender: user.gender || "",
+  occupation: user.occupation || "",
+  address: user.address || "",
+  isVerified: user.isVerified,
+  isActive: user.isActive,
+  createdAt: user.createdAt,
+  updatedAt: user.updatedAt,
+});
 export const register = async (
   req: Request,
   res: Response
@@ -97,13 +113,7 @@ export const register = async (
       success: true,
       message: "Registration successful.",
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        profileImage: user.profileImage,
-      },
+      user: getPublicUser(user),
     });
   } catch (error) {
     if (
@@ -177,13 +187,7 @@ export const login = async (
       success: true,
       message: "Login successful.",
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        profileImage: user.profileImage,
-      },
+      user: getPublicUser(user),
     });
   } catch (error) {
     console.error("Login error:", error);
@@ -217,19 +221,316 @@ export const getMe = async (
     res.status(200).json({
       success: true,
       message: "Profile retrieved successfully.",
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        profileImage: user.profileImage,
-      },
+      user: getPublicUser(user),
     });
   } catch (error) {
     console.error("Profile retrieval error:", error);
     res.status(500).json({
       success: false,
       message: "Failed to retrieve profile.",
+    });
+  }
+};
+export const updateMe = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+      return;
+    }
+    const {
+      name,
+      email,
+      phone,
+      dob,
+      gender,
+      occupation,
+      address,
+    } = req.body ?? {};
+    if (typeof name !== "string" || typeof email !== "string") {
+      res.status(400).json({
+        success: false,
+        message: "Name and email are required.",
+      });
+      return;
+    }
+    const normalizedName = name.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (normalizedName.length < 2 || normalizedName.length > 100) {
+      res.status(400).json({
+        success: false,
+        message: "Name must contain 2 to 100 characters.",
+      });
+      return;
+    }
+    if (
+      normalizedEmail.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address.",
+      });
+      return;
+    }
+    if (phone !== undefined && (
+      typeof phone !== "string" || phone.trim().length > 30
+    )) {
+      res.status(400).json({
+        success: false,
+        message: "Phone number must be a valid string of up to 30 characters.",
+      });
+      return;
+    }
+    if (dob !== undefined && (
+      typeof dob !== "string" ||
+      (dob !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(dob))
+    )) {
+      res.status(400).json({
+        success: false,
+        message: "Please provide a valid date of birth.",
+      });
+      return;
+    }
+    const allowedGenders = [
+      "",
+      "Male",
+      "Female",
+      "Other",
+      "Prefer not to say",
+    ];
+    if (gender !== undefined && (
+      typeof gender !== "string" || !allowedGenders.includes(gender)
+    )) {
+      res.status(400).json({
+        success: false,
+        message: "Please select a valid gender.",
+      });
+      return;
+    }
+    if (occupation !== undefined && (
+      typeof occupation !== "string" || occupation.trim().length > 100
+    )) {
+      res.status(400).json({
+        success: false,
+        message: "Occupation cannot exceed 100 characters.",
+      });
+      return;
+    }
+    if (address !== undefined && (
+      typeof address !== "string" || address.trim().length > 500
+    )) {
+      res.status(400).json({
+        success: false,
+        message: "Address cannot exceed 500 characters.",
+      });
+      return;
+    }
+    const user = await User.findById(userId);
+    if (!user || !user.isActive) {
+      res.status(404).json({
+        success: false,
+        message: "User account not found or inactive.",
+      });
+      return;
+    }
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+      _id: { $ne: userId },
+    });
+    if (existingUser) {
+      res.status(409).json({
+        success: false,
+        message: "This email address is already in use.",
+      });
+      return;
+    }
+    user.name = normalizedName;
+    user.email = normalizedEmail;
+    if (phone !== undefined) user.phone = phone.trim();
+    if (dob !== undefined) user.dob = dob;
+    if (gender !== undefined) user.gender = gender;
+    if (occupation !== undefined) user.occupation = occupation.trim();
+    if (address !== undefined) user.address = address.trim();
+    await user.save();
+    res.status(200).json({
+      success: true,
+      message: "Profile updated successfully.",
+      user: getPublicUser(user),
+    });
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === 11000
+    ) {
+      res.status(409).json({
+        success: false,
+        message: "This email address is already in use.",
+      });
+      return;
+    }
+    console.error("Profile update error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to update profile.",
+    });
+  }
+};
+export const changePassword = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.user?.userId;
+    const { currentPassword, newPassword } = req.body ?? {};
+    if (!userId) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+      return;
+    }
+    if (
+      typeof currentPassword !== "string" ||
+      typeof newPassword !== "string" ||
+      !currentPassword ||
+      !newPassword
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Current password and new password are required.",
+      });
+      return;
+    }
+    if (newPassword.length < 6) {
+      res.status(400).json({
+        success: false,
+        message: "New password must contain at least 6 characters.",
+      });
+      return;
+    }
+    if (
+      !/[A-Z]/.test(newPassword) ||
+      !/[a-z]/.test(newPassword)
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "New password must contain uppercase and lowercase letters.",
+      });
+      return;
+    }
+    if (currentPassword === newPassword) {
+      res.status(400).json({
+        success: false,
+        message: "New password must be different from the current password.",
+      });
+      return;
+    }
+    const user = await User.findById(userId).select("+password");
+    if (!user || !user.isActive || !user.password) {
+      res.status(404).json({
+        success: false,
+        message: "User account not found or inactive.",
+      });
+      return;
+    }
+    const isCurrentPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.password
+    );
+    if (!isCurrentPasswordValid) {
+      res.status(401).json({
+        success: false,
+        message: "Current password is incorrect.",
+      });
+      return;
+    }
+    user.password = await bcrypt.hash(newPassword, 12);
+    await user.save();
+    res.status(200).json({
+      success: true,
+      message: "Password updated successfully. Please log in again.",
+    });
+  } catch (error) {
+    console.error("Password change error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to update password.",
+    });
+  }
+};
+export const deactivateAccount = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.user?.userId;
+    const { currentPassword } = req.body ?? {};
+    if (!userId) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+      return;
+    }
+    if (typeof currentPassword !== "string" || !currentPassword) {
+      res.status(400).json({
+        success: false,
+        message: "Please enter your current password.",
+      });
+      return;
+    }
+    const user = await User.findById(userId).select("+password");
+    if (!user || !user.isActive || !user.password) {
+      res.status(404).json({
+        success: false,
+        message: "User account not found or inactive.",
+      });
+      return;
+    }
+    const passwordMatches = await bcrypt.compare(
+      currentPassword,
+      user.password
+    );
+    if (!passwordMatches) {
+      res.status(401).json({
+        success: false,
+        message: "Your current password is incorrect.",
+      });
+      return;
+    }
+    if (user.role === "admin") {
+      const activeAdminCount = await User.countDocuments({
+        role: "admin",
+        isActive: true,
+      });
+      if (activeAdminCount <= 1) {
+        res.status(403).json({
+          success: false,
+          message: "The last active administrator cannot deactivate their account.",
+        });
+        return;
+      }
+    }
+    user.isActive = false;
+    await user.save();
+    res.status(200).json({
+      success: true,
+      message: "Your account has been deactivated successfully.",
+    });
+  } catch (error) {
+    console.error("Account deactivation error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to deactivate your account.",
     });
   }
 };

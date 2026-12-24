@@ -1,16 +1,17 @@
 ﻿import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import User from "../models/User.js";
 export interface AuthenticatedRequest extends Request {
   user?: {
     userId: string;
     role: "patient" | "doctor" | "admin";
   };
 }
-export const authenticate = (
+export const authenticate = async (
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-): void => {
+): Promise<void> => {
   try {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -32,10 +33,8 @@ export const authenticate = (
     const decoded = jwt.verify(token, secret);
     if (
       typeof decoded === "string" ||
-      !decoded.sub ||
-      !["patient", "doctor", "admin"].includes(
-        String(decoded.role)
-      )
+      typeof decoded.sub !== "string" ||
+      !["patient", "doctor", "admin"].includes(String(decoded.role))
     ) {
       res.status(401).json({
         success: false,
@@ -43,15 +42,38 @@ export const authenticate = (
       });
       return;
     }
+    const user = await User.findById(decoded.sub).select("role isActive");
+    if (!user || !user.isActive) {
+      res.status(401).json({
+        success: false,
+        message: "Your account is unavailable or deactivated. Please log in again.",
+      });
+      return;
+    }
+    if (user.role !== decoded.role) {
+      res.status(401).json({
+        success: false,
+        message: "Your account permissions have changed. Please log in again.",
+      });
+      return;
+    }
     req.user = {
-      userId: String(decoded.sub),
-      role: decoded.role as "patient" | "doctor" | "admin",
+      userId: user._id.toString(),
+      role: user.role,
     };
     next();
-  } catch {
-    res.status(401).json({
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      res.status(401).json({
+        success: false,
+        message: "Invalid or expired token.",
+      });
+      return;
+    }
+    console.error("Authentication error:", error);
+    res.status(500).json({
       success: false,
-      message: "Invalid or expired token.",
+      message: "Authentication service is temporarily unavailable.",
     });
   }
 };

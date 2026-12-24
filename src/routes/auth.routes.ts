@@ -1,8 +1,11 @@
-﻿import { Router } from "express";
+import { Router } from "express";
 import {
   register,
   login,
   getMe,
+  updateMe,
+  changePassword,
+  deactivateAccount,
 } from "../controllers/auth.controller.js";
 import {
   authenticate,
@@ -12,6 +15,9 @@ const router = Router();
 router.post("/register", register);
 router.post("/login", login);
 router.get("/me", authenticate, getMe);
+router.put("/me", authenticate, updateMe);
+router.post("/change-password", authenticate, changePassword);
+router.post("/deactivate", authenticate, deactivateAccount);
 router.get(
   "/admin-check",
   authenticate,

@@ -1,5 +1,11 @@
 ﻿import mongoose, { Schema, Document, Model } from "mongoose";
 export type UserRole = "patient" | "doctor" | "admin";
+export type UserGender =
+  | "Male"
+  | "Female"
+  | "Other"
+  | "Prefer not to say"
+  | "";
 export interface IUser extends Document {
   name: string;
   email: string;
@@ -7,6 +13,10 @@ export interface IUser extends Document {
   role: UserRole;
   profileImage?: string;
   phone?: string;
+  dob?: string;
+  gender?: UserGender;
+  occupation?: string;
+  address?: string;
   isVerified: boolean;
   isActive: boolean;
   createdAt: Date;
@@ -43,6 +53,29 @@ const userSchema = new Schema<IUser>(
     phone: {
       type: String,
       default: "",
+      trim: true,
+    },
+    dob: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    gender: {
+      type: String,
+      enum: ["", "Male", "Female", "Other", "Prefer not to say"],
+      default: "",
+    },
+    occupation: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 100,
+    },
+    address: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 500,
     },
     isVerified: {
       type: Boolean,
