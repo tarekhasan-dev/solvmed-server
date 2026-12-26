@@ -1,4 +1,4 @@
-﻿import mongoose, { Schema, Document, Model } from "mongoose";
+import mongoose, { Schema, Document, Model } from "mongoose";
 export type UserRole = "patient" | "doctor" | "admin";
 export type UserGender =
   | "Male"
@@ -17,6 +17,8 @@ export interface IUser extends Document {
   gender?: UserGender;
   occupation?: string;
   address?: string;
+  resetTokenHash?: string;
+  resetTokenExpires?: Date;
   isVerified: boolean;
   isActive: boolean;
   createdAt: Date;
@@ -77,6 +79,8 @@ const userSchema = new Schema<IUser>(
       trim: true,
       maxlength: 500,
     },
+    resetTokenHash: { type: String, select: false },
+    resetTokenExpires: { type: Date, select: false },
     isVerified: {
       type: Boolean,
       default: false,

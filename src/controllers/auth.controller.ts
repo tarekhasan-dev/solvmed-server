@@ -1,4 +1,4 @@
-﻿import { Request, Response } from "express";
+import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt, { SignOptions } from "jsonwebtoken";
 import User from "../models/User.js";
@@ -252,6 +252,7 @@ export const updateMe = async (
       gender,
       occupation,
       address,
+      profileImage,
     } = req.body ?? {};
     if (typeof name !== "string" || typeof email !== "string") {
       res.status(400).json({
@@ -332,6 +333,41 @@ export const updateMe = async (
       });
       return;
     }
+    if (profileImage !== undefined) {
+      if (typeof profileImage !== "string") {
+        res.status(400).json({
+          success: false,
+          message: "Profile image must be a valid JPEG image.",
+        });
+        return;
+      }
+      if (profileImage !== "") {
+        const imageMatch = profileImage.match(
+          /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/
+        );
+        if (!imageMatch || profileImage.length > 1000000) {
+          res.status(400).json({
+            success: false,
+            message: "Invalid image format or image is too large.",
+          });
+          return;
+        }
+        const imageBuffer = Buffer.from(imageMatch[1], "base64");
+        if (
+          imageBuffer.length === 0 ||
+          imageBuffer.length > 750 * 1024 ||
+          imageBuffer[0] !== 0xff ||
+          imageBuffer[1] !== 0xd8 ||
+          imageBuffer[2] !== 0xff
+        ) {
+          res.status(400).json({
+            success: false,
+            message: "Invalid JPEG image or image exceeds the 750 KB limit.",
+          });
+          return;
+        }
+      }
+    }
     const user = await User.findById(userId);
     if (!user || !user.isActive) {
       res.status(404).json({
@@ -358,6 +394,7 @@ export const updateMe = async (
     if (gender !== undefined) user.gender = gender;
     if (occupation !== undefined) user.occupation = occupation.trim();
     if (address !== undefined) user.address = address.trim();
+    if (profileImage !== undefined) user.profileImage = profileImage;
     await user.save();
     res.status(200).json({
       success: true,

@@ -11,9 +11,13 @@ import {
   authenticate,
   authorizeRoles,
 } from "../middleware/auth.middleware.js";
+import { forgotPassword, resetPassword } from "../controllers/password.controller.js";
+import { strongPassword } from "../utils/password.js";
 const router = Router();
-router.post("/register", register);
+router.post("/register", strongPassword, register);
 router.post("/login", login);
+router.post("/forgot-password", forgotPassword);
+router.post("/reset-password", resetPassword);
 router.get("/me", authenticate, getMe);
 router.put("/me", authenticate, updateMe);
 router.post("/change-password", authenticate, changePassword);

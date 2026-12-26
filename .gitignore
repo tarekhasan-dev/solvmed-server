@@ -5,3 +5,10 @@ dist/
 !.env.example
 
 scripts/
+
+.env
+.env.*
+*.bak*
+node_modules/
+dist/
+.next/
