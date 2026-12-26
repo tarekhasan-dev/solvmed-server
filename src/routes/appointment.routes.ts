@@ -3,7 +3,7 @@ import { isValidObjectId, Types } from "mongoose";
 import Appointment, { type AppointmentStatus } from "../models/Appointment.js";
 import Doctor from "../models/Doctor.js";
 import User from "../models/User.js";
-import { chamberDays } from "../utils/chamber.js";
+import { chamberDays, chamberInfo } from "../utils/chamber.js";
 import { authenticate, authorizeRoles, type AuthenticatedRequest } from "../middleware/auth.middleware.js";
 const router = Router();
 const slots = ["10:00 AM", "11:00 AM", "12:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "07:00 PM", "08:00 PM"];
@@ -20,8 +20,8 @@ router.post("/", authenticate, authorizeRoles("patient"), async (req: Authentica
       res.status(400).json({ success: false, message: "Please choose a valid date and time." });
       return;
     }
-    if (!chamberDays(doctorId).includes(appointmentDate.getUTCDay())) {
-      res.status(400).json({ success: false, message: "The doctor does not sit on this day." });
+    if (!chamberDays(doctorId).includes(appointmentDate.getUTCDay()) || !chamberInfo(doctorId).slots.includes(timeSlot)) {
+      res.status(400).json({ success: false, message: "The doctor does not sit at this day or time." });
       return;
     }const doctor = await Doctor.findOne({ _id: doctorId, isVerified: true });
     if (!doctor || !(await User.exists({ _id: doctor.user, isActive: true }))) {

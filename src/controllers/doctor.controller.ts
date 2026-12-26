@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import type { PipelineStage } from "mongoose";
 import Doctor from "../models/Doctor.js";
+import { chamberInfo } from "../utils/chamber.js";
 const conditions: Record<string, string> = {
   "chest pain": "Cardiology", "blood pressure": "Cardiology", heart: "Cardiology",
   migraine: "Neurology", headache: "Neurology", seizure: "Neurology",
@@ -62,7 +63,7 @@ export const searchDoctors = async (req: Request, res: Response): Promise<void> 
       Doctor.aggregate([...base, { $count: "total" }]),
     ]);
     const total: number = count[0]?.total ?? 0;
-    res.status(200).json({ success: true, doctors, total, page, totalPages: Math.max(1, Math.ceil(total / limit)) });
+    res.status(200).json({ success: true, doctors: doctors.map((d) => ({ ...d, chamber: chamberInfo(String(d._id), d.location) })), total, page, totalPages: Math.max(1, Math.ceil(total / limit)) });
   } catch (error) {
     console.error("Doctor search error:", error);
     res.status(500).json({ success: false, message: "Could not load doctors." });
