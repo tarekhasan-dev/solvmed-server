@@ -2,6 +2,7 @@ import { Router } from "express";
 import { isValidObjectId } from "mongoose";
 import Doctor from "../models/Doctor.js";
 import User from "../models/User.js";
+import { chamberDays } from "../utils/chamber.js";
 import { searchDoctors } from "../controllers/doctor.controller.js";
 const router = Router();
 router.get("/", searchDoctors);
@@ -26,6 +27,7 @@ router.get("/:id", async (req, res) => {
         location: doctor.location,
         bio: doctor.bio,
         fee: doctor.consultationFee,
+        chamberDays: chamberDays(id),
       },
     });
   } catch (error) {
