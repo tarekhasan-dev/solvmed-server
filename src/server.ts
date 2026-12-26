@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/auth.routes.js";
 import doctorRoutes from "./routes/doctor.routes.js";
+import appointmentRoutes from "./routes/appointment.routes.js";
 dotenv.config();
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -25,6 +26,7 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/ai", aiRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/doctors", doctorRoutes);
+app.use("/api/appointments", appointmentRoutes);
 const startServer = async (): Promise<void> => {
   try {
     await connectDB();

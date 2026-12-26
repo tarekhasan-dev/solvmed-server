@@ -16,7 +16,7 @@ async function findDoctors(department: string) {
       { $limit: 3 },
       { $project: { name: "$account.name", fee: "$consultationFee" } },
     ]);
-    return list.map((d) => ({ name: String(d.name), fee: Number(d.fee) }));
+    return list.map((d) => ({ id: String(d._id), name: String(d.name), fee: Number(d.fee) }));
   } catch (error) {
     console.error("Doctor list error:", error);
     return [];
