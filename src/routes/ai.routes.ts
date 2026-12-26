@@ -1,11 +1,32 @@
 import { Router } from "express";
+import Doctor from "../models/Doctor.js";
 const router = Router();
 const departments = ["Cardiology", "Neurology", "Pediatrics", "Dermatology", "Orthopedics", "General Medicine"];
 const emergency = /chest pain|can(no|')?t breathe|difficulty breathing|unconscious|stroke|seizure|heavy bleeding|suicid|kill myself|buke batha/i;
 const hits = new Map<string, number[]>();
+async function doctorLine(department: string, reply: string) {
+  if (!departments.includes(department)) return "";
+  try {
+    const list = await Doctor.aggregate([
+      { $match: { isVerified: true, department } },
+      { $lookup: { from: "users", localField: "user", foreignField: "_id", as: "account" } },
+      { $unwind: "$account" },
+      { $match: { "account.isActive": true } },
+      { $sort: { averageRating: -1, experience: -1, _id: 1 } },
+      { $limit: 3 },
+      { $project: { name: "$account.name", fee: "$consultationFee" } },
+    ]);
+    if (!list.length) return "";
+    const title = /[\u0980-\u09FF]/.test(reply) ? "\u0986\u09AE\u09BE\u09A6\u09C7\u09B0 \u09A1\u09BE\u0995\u09CD\u09A4\u09BE\u09B0" : "Our specialists";
+    return `\n\n${title} (${department}):\n` + list.map((d) => `- ${d.name} (\u09F3${d.fee})`).join("\n");
+  } catch (error) {
+    console.error("Doctor list error:", error);
+    return "";
+  }
+}
 const rules = `You are Pippa, the health assistant of SolvMed, a doctor booking website in Bangladesh.
 Give short initial triage guidance. Always reply in the language of the user's latest message: English for English, Bangla for Bangla or Banglish. Ask one follow-up question if symptoms are unclear.
-Never diagnose or name medicines or doses. For danger signs tell the user to call 999.
+Never diagnose or name medicines or doses. Never name a doctor; the system adds doctor names. For danger signs tell the user to call 999.
 Recommend a department only from: ${departments.join(", ")}.
 To book: choose a doctor, press Book Now, pick a date and time.
 Reply as JSON: {"reply": string, "department": string or "", "urgent": boolean}`;
@@ -49,7 +70,7 @@ router.post("/chat", async (req, res) => {
     const parts: { text?: string }[] = data.candidates?.[0]?.content?.parts ?? [];
     const out = JSON.parse(parts.map((p) => p.text ?? "").join(""));
     res.json({
-      reply: String(out.reply),
+      reply: String(out.reply) + await doctorLine(out.department, String(out.reply)),
       department: departments.includes(out.department) ? out.department : "",
       urgent: out.urgent === true,
     });
