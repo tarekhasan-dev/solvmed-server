@@ -32,13 +32,18 @@ router.post("/chat", async (req, res) => {
     return;
   }
   try {
-    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    const models = [process.env.GEMINI_MODEL || "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"];
+    let response!: Response;
+    for (const model of models) {
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: rules }] }, contents, generationConfig: { responseMimeType: "application/json" } }),
       signal: AbortSignal.timeout(20_000),
     });
+      if (![404, 429, 500, 503].includes(response.status)) break;
+      console.warn("Gemini model busy:", model, response.status);
+    }
     if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
     const data: any = await response.json();
     const parts: { text?: string }[] = data.candidates?.[0]?.content?.parts ?? [];
